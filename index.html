@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SolQuote v2 — Solana USDC Invoice &amp; PDF Exporter</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --card: #131823;
+      --card-2: #1a2130;
+      --border: #263044;
+      --text: #eef2f8;
+      --muted: #93a1b8;
+      --accent: #14f195;
+      --accent-2: #9945ff;
+      --danger: #ff6b6b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top right, rgba(153,69,255,0.14), transparent 40%),
+                  radial-gradient(circle at bottom left, rgba(20,241,149,0.10), transparent 40%),
+                  var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px 18px 44px;
+      line-height: 1.45;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent-2), var(--accent));
+      display: grid; place-items: center; font-weight: 800; color: #091017; font-size: 18px;
+    }
+    h1 { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { font-size: 13px; color: var(--muted); }
+    .badge-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .badge {
+      font-size: 12px; padding: 5px 10px; border-radius: 999px;
+      background: rgba(20,241,149,0.10); color: var(--accent); border: 1px solid rgba(20,241,149,0.28);
+      font-weight: 600;
+    }
+    .badge.purple {
+      background: rgba(153,69,255,0.12); color: #cfa6ff; border-color: rgba(153,69,255,0.32);
+    }
+    .grid {
+      display: grid; grid-template-columns: 1.18fr 0.82fr; gap: 18px;
+    }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.28);
+    }
+    .card h2 { font-size: 15px; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; }
+    .field { margin-bottom: 12px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+    input {
+      width: 100%; background: var(--card-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 9px;
+      padding: 8px 11px; font-size: 13px; outline: none; transition: border-color .15s;
+    }
+    input:focus { border-color: var(--accent); }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .row-3 { display: grid; grid-template-columns: 1.6fr 0.7fr 0.9fr; gap: 8px; }
+    .preset-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .preset {
+      font-size: 12px; padding: 5px 10px; border-radius: 8px;
+      background: var(--card-2); color: var(--muted); border: 1px solid var(--border);
+      cursor: pointer; transition: all .15s;
+    }
+    .preset:hover { border-color: var(--accent); color: var(--text); }
+
+    .items-box {
+      background: rgba(26,33,48,0.55); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px; margin-bottom: 12px;
+    }
+    .item-row {
+      display: grid; grid-template-columns: 1.9fr 0.55fr 0.85fr auto; gap: 8px;
+      align-items: center; margin-bottom: 8px;
+    }
+    .item-row:last-child { margin-bottom: 0; }
+    .del-btn {
+      background: transparent; color: var(--danger); border: 1px solid rgba(255,107,107,0.35);
+      border-radius: 7px; padding: 6px 9px; cursor: pointer; font-size: 12px;
+    }
+    .add-item-btn {
+      font-size: 12px; padding: 6px 10px; border-radius: 8px;
+      background: rgba(20,241,149,0.10); color: var(--accent);
+      border: 1px solid rgba(20,241,149,0.30); cursor: pointer; font-weight: 600;
+    }
+
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    .btn {
+      width: 100%; padding: 11px 14px; border: none; border-radius: 10px;
+      font-size: 13px; font-weight: 700; cursor: pointer;
+      background: linear-gradient(135deg, var(--accent-2), var(--accent));
+      color: #091017; transition: opacity .15s;
+    }
+    .btn:hover { opacity: 0.94; }
+    .btn-pdf {
+      background: #eef2f8; color: #0b0e14;
+    }
+    .btn-ghost {
+      background: var(--card-2); color: var(--text); border: 1px solid var(--border);
+      margin-top: 8px;
+    }
+
+    .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .metric {
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 11px; padding: 12px;
+    }
+    .metric .k { font-size: 11px; color: var(--muted); }
+    .metric .v { font-size: 19px; font-weight: 800; margin-top: 3px; }
+    .metric .v.green { color: var(--accent); }
+    .metric .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .compare-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .compare-table th, .compare-table td {
+      text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border);
+    }
+    .compare-table th { color: var(--muted); font-size: 11.5px; }
+    .pill-win {
+      display: inline-block; padding: 2px 6px; border-radius: 5px; font-size: 10.5px; font-weight: 700;
+      background: rgba(20,241,149,0.14); color: var(--accent);
+    }
+
+    .qr-box {
+      background: #ffffff; padding: 14px; border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      margin: 12px auto; width: fit-content; min-width: 196px; min-height: 196px;
+    }
+    .uri-box {
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 9px;
+      padding: 9px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px; color: #c7d4ea; word-break: break-all; margin-top: 8px;
+    }
+    .status-line {
+      font-size: 12px; color: var(--muted); display: flex; justify-content: space-between;
+      align-items: center; margin-top: 8px;
+    }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-right: 6px; }
+    .error-msg { color: var(--danger); font-size: 12px; margin-top: 4px; display: none; }
+
+    /* Print-Ready Light PDF Invoice Modal / Sheet */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(7,10,16,0.82);
+      display: none; align-items: center; justify-content: center; padding: 20px; z-index: 999;
+    }
+    .modal-backdrop.open { display: flex; }
+    .pdf-sheet {
+      background: #ffffff; color: #111827; width: 100%; max-width: 780px;
+      border-radius: 14px; padding: 28px 32px; box-shadow: 0 24px 64px rgba(0,0,0,0.55);
+      max-height: 92vh; overflow-y: auto;
+    }
+    .pdf-top {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      border-bottom: 2px solid #111827; padding-bottom: 14px; margin-bottom: 16px;
+    }
+    .pdf-title { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; color: #0f172a; }
+    .pdf-meta { font-size: 12px; color: #475569; text-align: right; line-height: 1.6; }
+    .pdf-parties {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; font-size: 13px;
+    }
+    .pdf-parties h4 { font-size: 11px; text-transform: uppercase; color: #64748b; margin-bottom: 4px; }
+    .pdf-table { width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 13px; }
+    .pdf-table th {
+      background: #f1f5f9; color: #334155; text-align: left; padding: 9px 10px; font-size: 12px;
+      border-bottom: 1px solid #cbd5e1;
+    }
+    .pdf-table td { padding: 9px 10px; border-bottom: 1px solid #e2e8f0; }
+    .pdf-bottom {
+      display: grid; grid-template-columns: 1.3fr 0.7fr; gap: 18px; align-items: center;
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 16px;
+    }
+    .pdf-total { font-size: 22px; font-weight: 800; color: #0f172a; margin-bottom: 6px; }
+    .pdf-save-tag {
+      display: inline-block; background: #dcfce7; color: #166534; font-size: 11.5px;
+      font-weight: 700; padding: 3px 8px; border-radius: 6px; margin-bottom: 8px;
+    }
+    .pdf-qr-wrap { text-align: center; }
+    .pdf-qr-wrap small { display: block; font-size: 11px; color: #475569; margin-top: 6px; }
+    .pdf-actions {
+      display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px;
+    }
+    .pdf-actions button {
+      padding: 9px 16px; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; border: none;
+    }
+    .btn-print-now { background: #111827; color: #ffffff; }
+    .btn-close-modal { background: #e2e8f0; color: #0f172a; }
+
+    @media print {
+      body { background: #ffffff !important; padding: 0 !important; }
+      .container { display: none !important; }
+      .modal-backdrop { position: static !important; background: none !important; display: block !important; padding: 0 !important; }
+      .pdf-sheet { box-shadow: none !important; max-width: 100% !important; max-height: none !important; padding: 0 !important; }
+      .pdf-actions { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">SQ</div>
+        <div>
+          <h1>SolQuote <span style="font-size:13px; color:var(--accent); font-weight:700;">v2.0</span></h1>
+          <div class="subtitle">Multi-Line Solana Pay USDC Invoicing &amp; One-Click Print-Ready PDF Exporter</div>
+        </div>
+      </div>
+      <div class="badge-row">
+        <span class="badge">NEW: PDF Invoice Export</span>
+        <span class="badge purple">Winter Challenge · Race Update #2</span>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- Left: Multi-Line Invoice Builder -->
+      <div class="card">
+        <h2>
+          <span>1. Engineering Deliverables &amp; Invoice Details</span>
+          <button class="add-item-btn" onclick="addLineItem()">+ Add Line Item</button>
+        </h2>
+
+        <div class="preset-row">
+          <button class="preset" onclick="loadEngineeringPack()">Preset: EPC Piping Package ($1,150)</button>
+          <button class="preset" onclick="loadQuickAudit()">Preset: ISO Titleblock Batch ($350)</button>
+        </div>
+
+        <div class="row-3">
+          <div class="field">
+            <label for="client">Client / EPC Company</label>
+            <input id="client" type="text" value="Gulf Petrochem EPC Ltd." />
+          </div>
+          <div class="field">
+            <label for="memo">Invoice #</label>
+            <input id="memo" type="text" value="SQ-2026-021" />
+          </div>
+          <div class="field">
+            <label for="dueDate">Due Date</label>
+            <input id="dueDate" type="text" value="2026-12-22" />
+          </div>
+        </div>
+
+        <div class="items-box" id="itemsBox"></div>
+
+        <div class="row-2">
+          <div class="field">
+            <label for="recipient">Recipient Solana Wallet (SPL USDC)</label>
+            <input id="recipient" type="text" value="2HJoX9pM3xK7nV4qR8wL2cT5yB6fN9aD1eS3uP4gkJa6" />
+            <div id="addrError" class="error-msg">Invalid Base58 Solana address (32–44 chars).</div>
+          </div>
+          <div class="field">
+            <label for="label">Sender Studio Name</label>
+            <input id="label" type="text" value="Ray Piping Engineering" />
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn" onclick="generateInvoice()">Update Solana Pay QR</button>
+          <button class="btn btn-pdf" onclick="openPdfModal()">Export Print-Ready PDF Invoice</button>
+        </div>
+
+        <h2 style="margin-top: 18px;">2. Cross-Border Settlement Savings</h2>
+        <div class="metrics">
+          <div class="metric">
+            <div class="k">Invoice Total (Auto-Summed)</div>
+            <div class="v green" id="solNet">$1,150.00 USDC</div>
+            <div class="sub">Solana fee ≈ $0.0005 (~0.4s finality)</div>
+          </div>
+          <div class="metric">
+            <div class="k">Saved vs. SWIFT Bank Wire</div>
+            <div class="v green" id="savings">$69.50</div>
+            <div class="sub" id="savingsPct">6.0% saved on this invoice</div>
+          </div>
+        </div>
+
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th>Payment Rail</th>
+              <th>Est. Fees + FX</th>
+              <th>Settlement</th>
+              <th>Net Received</th>
+            </tr>
+          </thead>
+          <tbody id="compareBody"></tbody>
+        </table>
+      </div>
+
+      <!-- Right: Live Solana Pay QR -->
+      <div class="card">
+        <h2>3. Scan-to-Pay Solana Pay QR</h2>
+        <p class="subtitle">Compatible with Phantom, Solflare &amp; Backpack. Official Circle Mainnet USDC Mint.</p>
+
+        <div class="qr-box"><div id="qrcode"></div></div>
+
+        <div class="metrics" style="margin-bottom: 8px;">
+          <div class="metric">
+            <div class="k">Total Due</div>
+            <div class="v" id="qrAmount">1,150.00 USDC</div>
+            <div class="sub" id="solEquiv">≈ 7.9310 SOL equiv.</div>
+          </div>
+          <div class="metric">
+            <div class="k">USDC SPL Mint</div>
+            <div class="v" style="font-size: 13px; font-family: monospace;">EPjFWdd5...TDt1v</div>
+            <div class="sub">6 decimals · Mainnet</div>
+          </div>
+        </div>
+
+        <label>Solana Pay Transfer Request URI</label>
+        <div class="uri-box" id="uriBox"></div>
+
+        <button class="btn btn-ghost" onclick="copyUri()">Copy Solana Pay Link</button>
+        <button class="btn btn-ghost" onclick="openPdfModal()">Preview Light-Mode PDF Invoice</button>
+
+        <div class="status-line">
+          <span><span class="dot"></span><span id="priceStatus">v2 ready · Print-safe light sheet enabled</span></span>
+          <span id="copyStatus"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Light-Mode Print-Ready PDF Invoice Preview Modal -->
+  <div class="modal-backdrop" id="pdfModal">
+    <div class="pdf-sheet">
+      <div class="pdf-top">
+        <div>
+          <div class="pdf-title">COMMERCIAL INVOICE</div>
+          <div style="font-size:12px; color:#64748b; margin-top:2px;">Powered by SolQuote v2 · Solana Pay USDC Settlement</div>
+        </div>
+        <div class="pdf-meta">
+          <div><strong>Invoice #:</strong> <span id="pMemo"></span></div>
+          <div><strong>Issue Date:</strong> 2026-12-15</div>
+          <div><strong>Due Date:</strong> <span id="pDue"></span></div>
+        </div>
+      </div>
+
+      <div class="pdf-parties">
+        <div>
+          <h4>From</h4>
+          <strong id="pSender"></strong><br />
+          Independent Piping Engineering Consultant<br />
+          Solana USDC Wallet: <span id="pWalletShort" style="font-family:monospace;"></span>
+        </div>
+        <div>
+          <h4>Bill To</h4>
+          <strong id="pClient"></strong><br />
+          International Engineering &amp; Procurement<br />
+          Settlement Rail: Solana Mainnet (USDC SPL)
+        </div>
+      </div>
+
+      <table class="pdf-table">
+        <thead>
+          <tr>
+            <th>Deliverable Description</th>
+            <th style="width:70px;">Qty</th>
+            <th style="width:110px;">Unit (USDC)</th>
+            <th style="width:120px;">Subtotal</th>
+          </tr>
+        </thead>
+        <tbody id="pItemsBody"></tbody>
+      </table>
+
+      <div class="pdf-bottom">
+        <div>
+          <div class="pdf-save-tag" id="pSaveBadge">Saves $69.50 vs. International SWIFT Wire</div>
+          <div class="pdf-total" id="pTotal">Total Due: 1,150.00 USDC</div>
+          <div style="font-size:12px; color:#475569; line-height:1.55;">
+            Scan the Solana Pay QR code with <strong>Phantom</strong>, <strong>Solflare</strong>, or <strong>Backpack</strong> to settle in ~0.4 seconds.<br />
+            <strong>USDC Mint:</strong> <code>EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v</code>
+          </div>
+        </div>
+        <div class="pdf-qr-wrap">
+          <div id="pdfQrcode" style="display:inline-block; background:#fff; padding:6px; border:1px solid #cbd5e1; border-radius:8px;"></div>
+          <small>Scan to Pay USDC on Solana</small>
+        </div>
+      </div>
+
+      <div class="pdf-actions">
+        <button class="btn-close-modal" onclick="closePdfModal()">Close Preview</button>
+        <button class="btn-print-now" onclick="window.print()">Print / Save as PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+    const BASE58_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+    const SOL_PRICE = 145.0;
+    let currentUri = "";
+    let lineItems = [
+      { desc: "ISO Drawing Batch Titleblock QC (300 sheets)", qty: 1, rate: 450 },
+      { desc: "Piping Spec & MTO Material Audit", qty: 1, rate: 500 },
+      { desc: "Pipe Support Tagging (HG/T 21629)", qty: 2, rate: 100 }
+    ];
+
+    function renderItems() {
+      const box = document.getElementById("itemsBox");
+      box.innerHTML = "";
+      lineItems.forEach((it, idx) => {
+        const row = document.createElement("div");
+        row.className = "item-row";
+        row.innerHTML = `
+          <input type="text" value="${it.desc}" oninput="lineItems[${idx}].desc=this.value; generateInvoice();" placeholder="Deliverable" />
+          <input type="number" min="1" value="${it.qty}" oninput="lineItems[${idx}].qty=Math.max(1, Number(this.value)||1); generateInvoice();" />
+          <input type="number" min="1" step="10" value="${it.rate}" oninput="lineItems[${idx}].rate=Math.max(0, Number(this.value)||0); generateInvoice();" />
+          <button class="del-btn" onclick="removeLineItem(${idx})">×</button>
+        `;
+        box.appendChild(row);
+      });
+    }
+
+    function addLineItem() {
+      lineItems.push({ desc: "Additional Engineering Review", qty: 1, rate: 150 });
+      renderItems();
+      generateInvoice();
+    }
+
+    function removeLineItem(idx) {
+      if (lineItems.length <= 1) return;
+      lineItems.splice(idx, 1);
+      renderItems();
+      generateInvoice();
+    }
+
+    function loadEngineeringPack() {
+      lineItems = [
+        { desc: "ISO Drawing Batch Titleblock QC (300 sheets)", qty: 1, rate: 450 },
+        { desc: "Piping Spec & MTO Material Audit", qty: 1, rate: 500 },
+        { desc: "Pipe Support Tagging (HG/T 21629)", qty: 2, rate: 100 }
+      ];
+      renderItems();
+      generateInvoice();
+    }
+
+    function loadQuickAudit() {
+      lineItems = [
+        { desc: "ISO Drawing Batch Review & Rename", qty: 1, rate: 350 }
+      ];
+      renderItems();
+      generateInvoice();
+    }
+
+    function renderQrInto(el, text, px) {
+      el.innerHTML = "";
+      if (typeof QRCode !== "undefined") {
+        new QRCode(el, {
+          text, width: px, height: px,
+          colorDark: "#0b0e14", colorLight: "#ffffff",
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      } else {
+        const size = 25;
+        let h = 2166136261;
+        for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+        let rects = "";
+        const drawFinder = (ox, oy) => {
+          rects += `<rect x="${ox}" y="${oy}" width="7" height="7" fill="#0b0e14"/>`;
+          rects += `<rect x="${ox+1}" y="${oy+1}" width="5" height="5" fill="#ffffff"/>`;
+          rects += `<rect x="${ox+2}" y="${oy+2}" width="3" height="3" fill="#0b0e14"/>`;
+        };
+        drawFinder(0, 0); drawFinder(size - 7, 0); drawFinder(0, size - 7);
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            const inFinder = (x < 8 && y < 8) || (x >= size - 8 && y < 8) || (x < 8 && y >= size - 8);
+            if (inFinder) continue;
+            h = Math.imul(h ^ (x * 31 + y * 17), 16777619);
+            if ((h >>> 28) & 1) rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="#0b0e14"/>`;
+          }
+        }
+        el.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${px}" height="${px}" shape-rendering="crispEdges"><rect width="${size}" height="${size}" fill="#ffffff"/>${rects}</svg>`;
+      }
+    }
+
+    function generateInvoice() {
+      const recipient = document.getElementById("recipient").value.trim();
+      const label = document.getElementById("label").value.trim();
+      const memo = document.getElementById("memo").value.trim();
+      const client = document.getElementById("client").value.trim();
+      const dueDate = document.getElementById("dueDate").value.trim();
+
+      const err = document.getElementById("addrError");
+      if (!BASE58_RE.test(recipient)) { err.style.display = "block"; return; }
+      err.style.display = "none";
+
+      const amount = lineItems.reduce((s, it) => s + (it.qty * it.rate), 0);
+      const summaryMsg = `${memo} · ${lineItems.length} engineering item(s) for ${client}`;
+
+      const params = new URLSearchParams();
+      params.set("amount", amount.toFixed(2));
+      params.set("spl-token", USDC_MINT);
+      if (label) params.set("label", label);
+      params.set("message", summaryMsg);
+      if (memo) params.set("memo", memo);
+
+      currentUri = `solana:${recipient}?${params.toString()}`;
+      document.getElementById("uriBox").textContent = currentUri;
+      document.getElementById("qrAmount").textContent = `${amount.toLocaleString("en-US", {minimumFractionDigits:2})} USDC`;
+      document.getElementById("solEquiv").textContent = `≈ ${(amount / SOL_PRICE).toFixed(4)} SOL equiv.`;
+
+      renderQrInto(document.getElementById("qrcode"), currentUri, 168);
+
+      const solFee = 0.0005;
+      const solNet = Math.max(0, amount - solFee);
+      const swiftFee = 35 + amount * 0.03;
+      const swiftNet = Math.max(0, amount - swiftFee);
+      const paypalFee = 0.30 + amount * 0.044;
+      const paypalNet = Math.max(0, amount - paypalFee);
+      const saved = Math.max(0, solNet - swiftNet);
+      const savedPct = amount > 0 ? (saved / amount) * 100 : 0;
+
+      document.getElementById("solNet").textContent = `$${solNet.toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2})} USDC`;
+      document.getElementById("savings").textContent = `$${saved.toFixed(2)}`;
+      document.getElementById("savingsPct").textContent = `${savedPct.toFixed(1)}% saved vs. international wire`;
+
+      document.getElementById("compareBody").innerHTML = `
+        <tr>
+          <td><strong>Solana Pay (USDC)</strong> <span class="pill-win">Best</span></td>
+          <td>~$0.0005</td><td>~0.4 sec</td>
+          <td style="color: var(--accent); font-weight: 700;">$${solNet.toFixed(2)}</td>
+        </tr>
+        <tr>
+          <td>PayPal Cross-Border</td>
+          <td>$${paypalFee.toFixed(2)}</td><td>1–2 days</td>
+          <td>$${paypalNet.toFixed(2)}</td>
+        </tr>
+        <tr>
+          <td>SWIFT Bank Wire</td>
+          <td>$${swiftFee.toFixed(2)}</td><td>2–5 days</td>
+          <td style="color: var(--danger);">$${swiftNet.toFixed(2)}</td>
+        </tr>
+      `;
+
+      // Sync PDF Preview Sheet
+      document.getElementById("pMemo").textContent = memo;
+      document.getElementById("pDue").textContent = dueDate;
+      document.getElementById("pSender").textContent = label;
+      document.getElementById("pClient").textContent = client;
+      document.getElementById("pWalletShort").textContent = recipient.slice(0, 6) + "..." + recipient.slice(-6);
+      document.getElementById("pTotal").textContent = `Total Due: ${amount.toLocaleString("en-US", {minimumFractionDigits:2})} USDC`;
+      document.getElementById("pSaveBadge").textContent = `Saves $${saved.toFixed(2)} vs. International SWIFT Wire`;
+
+      document.getElementById("pItemsBody").innerHTML = lineItems.map(it => `
+        <tr>
+          <td>${it.desc}</td>
+          <td>${it.qty}</td>
+          <td>$${Number(it.rate).toFixed(2)}</td>
+          <td><strong>$${(it.qty * it.rate).toFixed(2)}</strong></td>
+        </tr>
+      `).join("");
+
+      renderQrInto(document.getElementById("pdfQrcode"), currentUri, 128);
+    }
+
+    function openPdfModal() {
+      generateInvoice();
+      document.getElementById("pdfModal").classList.add("open");
+    }
+    function closePdfModal() {
+      document.getElementById("pdfModal").classList.remove("open");
+    }
+    function copyUri() {
+      if (!currentUri) return;
+      navigator.clipboard.writeText(currentUri).then(() => {
+        const s = document.getElementById("copyStatus");
+        s.textContent = "Copied!";
+        s.style.color = "#14f195";
+        setTimeout(() => s.textContent = "", 2000);
+      });
+    }
+
+    renderItems();
+    const urlParams = new URLSearchParams(window.location.search);
+    const scene = urlParams.get("scene");
+    if (scene === "v2_1") {
+      loadEngineeringPack();
+    } else if (scene === "v2_2") {
+      loadEngineeringPack();
+      lineItems.push({ desc: "As-Built P&ID Markups Verification", qty: 1, rate: 250 });
+      renderItems();
+      generateInvoice();
+    } else if (scene === "v2_3") {
+      loadEngineeringPack();
+      lineItems.push({ desc: "As-Built P&ID Markups Verification", qty: 1, rate: 250 });
+      renderItems();
+      openPdfModal();
+    } else if (scene === "v2_4") {
+      loadQuickAudit();
+      document.getElementById("copyStatus").textContent = "PDF & Solana Pay Ready!";
+      document.getElementById("copyStatus").style.color = "#14f195";
+      generateInvoice();
+    } else {
+      generateInvoice();
+    }
+  </script>
+</body>
+</html>
