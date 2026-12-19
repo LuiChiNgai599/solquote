@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SolQuote v2 — Solana USDC Invoice &amp; PDF Exporter</title>
+  <title>SolQuote v3 — Solana Pay USDC Invoicing &amp; Phantom Read-Only Connect</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
     :root {
@@ -15,6 +15,7 @@
       --muted: #93a1b8;
       --accent: #14f195;
       --accent-2: #9945ff;
+      --amber: #f59e0b;
       --danger: #ff6b6b;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -31,7 +32,7 @@
     .container { max-width: 1120px; margin: 0 auto; }
     header {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-      gap: 12px; margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid var(--border);
+      gap: 12px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--border);
     }
     .brand { display: flex; align-items: center; gap: 12px; }
     .logo {
@@ -41,7 +42,7 @@
     }
     h1 { font-size: 21px; font-weight: 700; letter-spacing: -0.02em; }
     .subtitle { font-size: 13px; color: var(--muted); }
-    .badge-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .badge {
       font-size: 12px; padding: 5px 10px; border-radius: 999px;
       background: rgba(20,241,149,0.10); color: var(--accent); border: 1px solid rgba(20,241,149,0.28);
@@ -50,6 +51,52 @@
     .badge.purple {
       background: rgba(153,69,255,0.12); color: #cfa6ff; border-color: rgba(153,69,255,0.32);
     }
+
+    /* Phantom Read-Only Wallet Bar */
+    .wallet-bar {
+      background: linear-gradient(90deg, rgba(153,69,255,0.10), rgba(20,241,149,0.06));
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 16px;
+      margin-bottom: 18px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .wallet-info { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .wallet-dot {
+      width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex-shrink: 0;
+    }
+    .wallet-dot.connected { background: var(--accent); box-shadow: 0 0 8px rgba(20,241,149,0.7); }
+    .wallet-dot.warn { background: var(--amber); }
+    .wallet-title { font-size: 13.5px; font-weight: 700; color: var(--text); }
+    .wallet-desc { font-size: 12px; color: var(--muted); }
+    .wallet-desc a { color: #cfa6ff; text-decoration: underline; }
+    .wallet-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .btn-phantom {
+      padding: 8px 14px; border-radius: 9px; border: 1px solid rgba(153,69,255,0.55);
+      background: rgba(153,69,255,0.18); color: #efe5ff; font-size: 12.5px; font-weight: 700;
+      cursor: pointer; transition: all .15s;
+    }
+    .btn-phantom:hover { background: rgba(153,69,255,0.30); border-color: #c084fc; }
+    .btn-disconnect {
+      padding: 8px 12px; border-radius: 9px; border: 1px solid rgba(255,107,107,0.4);
+      background: rgba(255,107,107,0.10); color: #ffb3b3; font-size: 12.5px; font-weight: 700;
+      cursor: pointer; display: none;
+    }
+    .btn-disconnect:hover { background: rgba(255,107,107,0.20); }
+    .readonly-pill {
+      font-size: 11px; padding: 3px 8px; border-radius: 999px;
+      background: rgba(20,241,149,0.10); color: var(--accent); border: 1px solid rgba(20,241,149,0.25);
+      font-weight: 600;
+    }
+    .wallet-notice {
+      width: 100%; font-size: 12px; padding: 8px 11px; border-radius: 9px;
+      display: none; line-height: 1.45;
+    }
+    .wallet-notice.show { display: block; }
+    .wallet-notice.info { background: rgba(20,241,149,0.08); border: 1px solid rgba(20,241,149,0.28); color: #c7fae1; }
+    .wallet-notice.warn { background: rgba(245,158,11,0.10); border: 1px solid rgba(245,158,11,0.32); color: #fde68a; }
+    .wallet-notice a { color: #93c5fd; text-decoration: underline; }
+
     .grid {
       display: grid; grid-template-columns: 1.18fr 0.82fr; gap: 18px;
     }
@@ -61,7 +108,12 @@
     }
     .card h2 { font-size: 15px; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; }
     .field { margin-bottom: 12px; }
-    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+    label { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+    .addr-tag {
+      font-size: 10.5px; padding: 1px 6px; border-radius: 5px;
+      background: rgba(20,241,149,0.14); color: var(--accent); display: none;
+    }
+    .addr-tag.show { display: inline-block; }
     input {
       width: 100%; background: var(--card-2); color: var(--text);
       border: 1px solid var(--border); border-radius: 9px;
@@ -105,9 +157,7 @@
       color: #091017; transition: opacity .15s;
     }
     .btn:hover { opacity: 0.94; }
-    .btn-pdf {
-      background: #eef2f8; color: #0b0e14;
-    }
+    .btn-pdf { background: #eef2f8; color: #0b0e14; }
     .btn-ghost {
       background: var(--card-2); color: var(--text); border: 1px solid var(--border);
       margin-top: 8px;
@@ -212,15 +262,32 @@
       <div class="brand">
         <div class="logo">SQ</div>
         <div>
-          <h1>SolQuote <span style="font-size:13px; color:var(--accent); font-weight:700;">v2.0</span></h1>
-          <div class="subtitle">Multi-Line Solana Pay USDC Invoicing &amp; One-Click Print-Ready PDF Exporter</div>
+          <h1>SolQuote <span style="font-size:13px; color:var(--accent); font-weight:700;">v3.0</span></h1>
+          <div class="subtitle">Multi-Line Solana Pay USDC Invoicing · Phantom Read-Only Connect &amp; Print-Ready PDF</div>
         </div>
       </div>
-      <div class="badge-row">
-        <span class="badge">NEW: PDF Invoice Export</span>
-        <span class="badge purple">Winter Challenge · Race Update #2</span>
+      <div class="header-right">
+        <span class="badge">NEW: Phantom Read-Only Connect</span>
+        <span class="badge purple">Winter Challenge · Race Update #3</span>
       </div>
     </header>
+
+    <!-- Phantom Read-Only Wallet Bar -->
+    <section class="wallet-bar" id="walletBar" aria-label="Phantom Read-Only Wallet Connection">
+      <div class="wallet-info">
+        <span class="wallet-dot" id="walletDot"></span>
+        <div>
+          <div class="wallet-title" id="walletTitle">Phantom Wallet: Not Connected</div>
+          <div class="wallet-desc" id="walletDesc">One-click address autofill for your USDC invoice. <strong>Read-only</strong> — zero signing, zero transfers.</div>
+        </div>
+      </div>
+      <div class="wallet-actions">
+        <span class="readonly-pill">Read-Only · No Tx Signing</span>
+        <button class="btn-phantom" id="connectBtn" onclick="connectPhantom()">Connect Phantom</button>
+        <button class="btn-disconnect" id="disconnectBtn" onclick="disconnectPhantom()">Disconnect</button>
+      </div>
+      <div class="wallet-notice" id="walletNotice"></div>
+    </section>
 
     <div class="grid">
       <!-- Left: Multi-Line Invoice Builder -->
@@ -238,15 +305,15 @@
         <div class="row-3">
           <div class="field">
             <label for="client">Client / EPC Company</label>
-            <input id="client" type="text" value="Gulf Petrochem EPC Ltd." />
+            <input id="client" type="text" value="Gulf Petrochem EPC Ltd." oninput="generateInvoice()" />
           </div>
           <div class="field">
             <label for="memo">Invoice #</label>
-            <input id="memo" type="text" value="SQ-2026-021" />
+            <input id="memo" type="text" value="SQ-2026-021" oninput="generateInvoice()" />
           </div>
           <div class="field">
             <label for="dueDate">Due Date</label>
-            <input id="dueDate" type="text" value="2026-12-22" />
+            <input id="dueDate" type="text" value="2026-12-28" oninput="generateInvoice()" />
           </div>
         </div>
 
@@ -254,13 +321,16 @@
 
         <div class="row-2">
           <div class="field">
-            <label for="recipient">Recipient Solana Wallet (SPL USDC)</label>
-            <input id="recipient" type="text" value="2HJoX9pM3xK7nV4qR8wL2cT5yB6fN9aD1eS3uP4gkJa6" />
+            <label for="recipient">
+              <span>Recipient Solana Wallet (SPL USDC)</span>
+              <span class="addr-tag" id="phantomFilledTag">Phantom Linked</span>
+            </label>
+            <input id="recipient" type="text" value="2HJoX9pM3xK7nV4qR8wL2cT5yB6fN9aD1eS3uP4gkJa6" oninput="onManualAddressEdit()" />
             <div id="addrError" class="error-msg">Invalid Base58 Solana address (32–44 chars).</div>
           </div>
           <div class="field">
             <label for="label">Sender Studio Name</label>
-            <input id="label" type="text" value="Ray Piping Engineering" />
+            <input id="label" type="text" value="Ray Piping Engineering" oninput="generateInvoice()" />
           </div>
         </div>
 
@@ -323,7 +393,7 @@
         <button class="btn btn-ghost" onclick="openPdfModal()">Preview Light-Mode PDF Invoice</button>
 
         <div class="status-line">
-          <span><span class="dot"></span><span id="priceStatus">v2 ready · Print-safe light sheet enabled</span></span>
+          <span><span class="dot"></span><span id="priceStatus">v3 ready · Read-only Phantom connect enabled</span></span>
           <span id="copyStatus"></span>
         </div>
       </div>
@@ -336,11 +406,11 @@
       <div class="pdf-top">
         <div>
           <div class="pdf-title">COMMERCIAL INVOICE</div>
-          <div style="font-size:12px; color:#64748b; margin-top:2px;">Powered by SolQuote v2 · Solana Pay USDC Settlement</div>
+          <div style="font-size:12px; color:#64748b; margin-top:2px;">Powered by SolQuote v3 · Solana Pay USDC Settlement</div>
         </div>
         <div class="pdf-meta">
           <div><strong>Invoice #:</strong> <span id="pMemo"></span></div>
-          <div><strong>Issue Date:</strong> 2026-12-15</div>
+          <div><strong>Issue Date:</strong> <span id="pIssueDate"></span></div>
           <div><strong>Due Date:</strong> <span id="pDue"></span></div>
         </div>
       </div>
@@ -396,14 +466,168 @@
 
   <script>
     const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+    const DEFAULT_DEMO_WALLET = "2HJoX9pM3xK7nV4qR8wL2cT5yB6fN9aD1eS3uP4gkJa6";
     const BASE58_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
     const SOL_PRICE = 145.0;
+
     let currentUri = "";
+    let connectedPubkey = null;
+    let phantomListenersBound = false;
+
     let lineItems = [
       { desc: "ISO Drawing Batch Titleblock QC (300 sheets)", qty: 1, rate: 450 },
       { desc: "Piping Spec & MTO Material Audit", qty: 1, rate: 500 },
       { desc: "Pipe Support Tagging (HG/T 21629)", qty: 2, rate: 100 }
     ];
+
+    function shortAddr(addr) {
+      if (!addr || addr.length < 12) return addr || "";
+      return addr.slice(0, 6) + "..." + addr.slice(-6);
+    }
+
+    function getPhantomProvider() {
+      if (window.phantom && window.phantom.solana && window.phantom.solana.isPhantom) {
+        return window.phantom.solana;
+      }
+      if (window.solana && window.solana.isPhantom) {
+        return window.solana;
+      }
+      return null;
+    }
+
+    function showWalletNotice(type, html) {
+      const box = document.getElementById("walletNotice");
+      box.className = "wallet-notice show " + type;
+      box.innerHTML = html;
+    }
+
+    function clearWalletNotice() {
+      const box = document.getElementById("walletNotice");
+      box.className = "wallet-notice";
+      box.innerHTML = "";
+    }
+
+    function setWalletUIState(state, pubkey) {
+      const dot = document.getElementById("walletDot");
+      const title = document.getElementById("walletTitle");
+      const desc = document.getElementById("walletDesc");
+      const connectBtn = document.getElementById("connectBtn");
+      const disconnectBtn = document.getElementById("disconnectBtn");
+      const filledTag = document.getElementById("phantomFilledTag");
+
+      if (state === "connected" && pubkey) {
+        connectedPubkey = pubkey;
+        dot.className = "wallet-dot connected";
+        title.textContent = `Phantom Connected: ${shortAddr(pubkey)}`;
+        desc.innerHTML = `Address read-only autofilled into invoice. <strong>No signing or transfers requested.</strong>`;
+        connectBtn.style.display = "none";
+        disconnectBtn.style.display = "inline-block";
+        filledTag.classList.add("show");
+        document.getElementById("recipient").value = pubkey;
+        showWalletNotice("info", `Connected to Phantom (Read-Only): <code>${pubkey}</code> — Solana Pay QR &amp; PDF invoice updated automatically.`);
+        generateInvoice();
+      } else if (state === "no_wallet") {
+        connectedPubkey = null;
+        dot.className = "wallet-dot warn";
+        title.textContent = "Phantom Extension Not Detected (Manual Mode Active)";
+        desc.innerHTML = `All quoting, Solana Pay QR &amp; PDF export features still work normally with manual addresses.`;
+        connectBtn.style.display = "inline-block";
+        connectBtn.textContent = "Retry Connect";
+        disconnectBtn.style.display = "none";
+        filledTag.classList.remove("show");
+        showWalletNotice(
+          "warn",
+          `No Phantom browser extension found. You can paste any Solana wallet address manually below, or install <a href="https://phantom.app/" target="_blank" rel="noopener noreferrer">Phantom Wallet</a> for one-click autofill. Core quoting &amp; PDF export are unaffected.`
+        );
+      } else if (state === "rejected") {
+        connectedPubkey = null;
+        dot.className = "wallet-dot warn";
+        title.textContent = "Phantom Connection Cancelled";
+        desc.innerHTML = `You declined the read-only request. Manual address entry and all invoice tools remain ready.`;
+        connectBtn.style.display = "inline-block";
+        connectBtn.textContent = "Connect Phantom";
+        disconnectBtn.style.display = "none";
+        filledTag.classList.remove("show");
+        showWalletNotice("warn", `Connection request was cancelled in Phantom. Nothing was signed — feel free to paste an address manually or reconnect anytime.`);
+      } else {
+        // disconnected / idle
+        connectedPubkey = null;
+        dot.className = "wallet-dot";
+        title.textContent = "Phantom Wallet: Not Connected";
+        desc.innerHTML = `One-click address autofill for your USDC invoice. <strong>Read-only</strong> — zero signing, zero transfers.`;
+        connectBtn.style.display = "inline-block";
+        connectBtn.textContent = "Connect Phantom";
+        disconnectBtn.style.display = "none";
+        filledTag.classList.remove("show");
+      }
+    }
+
+    function bindPhantomEvents(provider) {
+      if (phantomListenersBound || !provider || typeof provider.on !== "function") return;
+      phantomListenersBound = true;
+      provider.on("accountChanged", (newPubkey) => {
+        if (newPubkey) {
+          setWalletUIState("connected", newPubkey.toString());
+        } else {
+          setWalletUIState("disconnected");
+          showWalletNotice("info", "Phantom account disconnected — switched back to manual address mode.");
+        }
+      });
+      provider.on("disconnect", () => {
+        setWalletUIState("disconnected");
+        showWalletNotice("info", "Phantom disconnected — manual address entry is active.");
+      });
+    }
+
+    async function connectPhantom() {
+      const provider = getPhantomProvider();
+      if (!provider) {
+        setWalletUIState("no_wallet");
+        return;
+      }
+      bindPhantomEvents(provider);
+      try {
+        // Read-only connection: only reads public key, never signs or sends transactions
+        const resp = await provider.connect();
+        const pk = resp && resp.publicKey ? resp.publicKey.toString() : (provider.publicKey ? provider.publicKey.toString() : "");
+        if (!BASE58_RE.test(pk)) {
+          showWalletNotice("warn", "Phantom returned an unexpected address format. Please paste your Solana address manually.");
+          return;
+        }
+        setWalletUIState("connected", pk);
+      } catch (err) {
+        if (err && (err.code === 4001 || /reject|cancel/i.test(err.message || ""))) {
+          setWalletUIState("rejected");
+        } else {
+          showWalletNotice("warn", "Could not connect to Phantom right now. Manual address entry and PDF export remain fully usable.");
+        }
+      }
+    }
+
+    async function disconnectPhantom() {
+      const provider = getPhantomProvider();
+      if (provider && typeof provider.disconnect === "function") {
+        try {
+          await provider.disconnect();
+        } catch (_) {
+          // Graceful fallback if provider already disconnected
+        }
+      }
+      document.getElementById("recipient").value = DEFAULT_DEMO_WALLET;
+      setWalletUIState("disconnected");
+      showWalletNotice("info", "Phantom disconnected cleanly — restored default demo address (editable manually).");
+      generateInvoice();
+    }
+
+    function onManualAddressEdit() {
+      const val = document.getElementById("recipient").value.trim();
+      if (connectedPubkey && val !== connectedPubkey) {
+        document.getElementById("phantomFilledTag").classList.remove("show");
+      } else if (connectedPubkey && val === connectedPubkey) {
+        document.getElementById("phantomFilledTag").classList.add("show");
+      }
+      generateInvoice();
+    }
 
     function renderItems() {
       const box = document.getElementById("itemsBox");
@@ -543,11 +767,13 @@
       `;
 
       // Sync PDF Preview Sheet
+      const todayIso = new Date().toISOString().slice(0, 10);
       document.getElementById("pMemo").textContent = memo;
+      document.getElementById("pIssueDate").textContent = todayIso;
       document.getElementById("pDue").textContent = dueDate;
       document.getElementById("pSender").textContent = label;
       document.getElementById("pClient").textContent = client;
-      document.getElementById("pWalletShort").textContent = recipient.slice(0, 6) + "..." + recipient.slice(-6);
+      document.getElementById("pWalletShort").textContent = shortAddr(recipient);
       document.getElementById("pTotal").textContent = `Total Due: ${amount.toLocaleString("en-US", {minimumFractionDigits:2})} USDC`;
       document.getElementById("pSaveBadge").textContent = `Saves $${saved.toFixed(2)} vs. International SWIFT Wire`;
 
@@ -580,29 +806,25 @@
       });
     }
 
+    // Boot
     renderItems();
-    const urlParams = new URLSearchParams(window.location.search);
-    const scene = urlParams.get("scene");
-    if (scene === "v2_1") {
-      loadEngineeringPack();
-    } else if (scene === "v2_2") {
-      loadEngineeringPack();
-      lineItems.push({ desc: "As-Built P&ID Markups Verification", qty: 1, rate: 250 });
-      renderItems();
-      generateInvoice();
-    } else if (scene === "v2_3") {
-      loadEngineeringPack();
-      lineItems.push({ desc: "As-Built P&ID Markups Verification", qty: 1, rate: 250 });
-      renderItems();
-      openPdfModal();
-    } else if (scene === "v2_4") {
-      loadQuickAudit();
-      document.getElementById("copyStatus").textContent = "PDF & Solana Pay Ready!";
-      document.getElementById("copyStatus").style.color = "#14f195";
-      generateInvoice();
-    } else {
-      generateInvoice();
-    }
+    generateInvoice();
+
+    // Check silent eager connect only if Phantom is already trusted (never forces popup on load)
+    window.addEventListener("load", async () => {
+      const provider = getPhantomProvider();
+      if (provider) {
+        bindPhantomEvents(provider);
+        try {
+          const resp = await provider.connect({ onlyIfTrusted: true });
+          if (resp && resp.publicKey) {
+            setWalletUIState("connected", resp.publicKey.toString());
+          }
+        } catch (_) {
+          // Not yet trusted — remain cleanly in Not Connected state
+        }
+      }
+    });
   </script>
 </body>
 </html>
